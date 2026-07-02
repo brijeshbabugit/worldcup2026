@@ -1,24 +1,16 @@
 // --- Configuration ---
-const GOOGLE_SHEET_ID = '1vgi0F6iFLq2ACUHknp7_bF2-NxE6gxhY'; 
+const GOOGLE_SHEET_ID = '1SXi44Nuf99szge4XrnTPBoxDxcZfIp6s'; 
 const CSV_URL = `https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}/export?format=csv`;
 const SHEET_WEB_URL = `https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}`;
 
 // --- Mock Data (Fallback if fetch fails) ---
 const MOCK_LEADERBOARD = [
-    { rank: 1, name: "SVP", points: 179.87, wonPredictions: 8, totalPredictions: 19 },
-    { rank: 2, name: "Satheesh", points: 80.67, wonPredictions: 6, totalPredictions: 15 },
-    { rank: 3, name: "Brijesh", points: 65.11, wonPredictions: 9, totalPredictions: 19 },
-    { rank: 4, name: "Sheeba", points: 33.68, wonPredictions: 10, totalPredictions: 19 },
-    { rank: 5, name: "Biju", points: 21.14, wonPredictions: 2, totalPredictions: 2 },
-    { rank: 6, name: "Arun", points: 18.57, wonPredictions: 7, totalPredictions: 17 },
-    { rank: 7, name: "jayasree", points: -2.75, wonPredictions: 9, totalPredictions: 19 },
-    { rank: 8, name: "Suma", points: -2.98, wonPredictions: 4, totalPredictions: 6 },
-    { rank: 9, name: "Balan", points: -15.56, wonPredictions: 4, totalPredictions: 18 },
-    { rank: 10, name: "Adarsh", points: -42.86, wonPredictions: 1, totalPredictions: 4 },
-    { rank: 11, name: "Vinayachandran", points: -60.00, wonPredictions: 1, totalPredictions: 5 },
-    { rank: 12, name: "Vinod", points: -111.32, wonPredictions: 8, totalPredictions: 19 },
-    { rank: 13, name: "Shejil", points: -128.46, wonPredictions: 7, totalPredictions: 18 },
-    { rank: 14, name: "Rejani", points: -235.13, wonPredictions: 5, totalPredictions: 18 }
+    { rank: 1, name: "Brijesh", points: 6.00, wonPredictions: 1, totalPredictions: 1 },
+    { rank: 2, name: "Joshy", points: 6.00, wonPredictions: 1, totalPredictions: 1 },
+    { rank: 3, name: "Preetish", points: 6.00, wonPredictions: 1, totalPredictions: 1 },
+    { rank: 4, name: "Vinod Padukkad", points: 6.00, wonPredictions: 1, totalPredictions: 1 },
+    { rank: 5, name: "Vinod", points: 6.00, wonPredictions: 1, totalPredictions: 1 },
+    { rank: 6, name: "Sunand", points: -30.00, wonPredictions: 0, totalPredictions: 1 }
 ];
 
 let leaderboardData = [];
@@ -159,9 +151,33 @@ async function initLeaderboard() {
     await loadData();
 }
 
+function splitCSVTextIntoLines(text) {
+    const lines = [];
+    let currentLine = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (char === '"' || char === "'") {
+            inQuotes = !inQuotes;
+            currentLine += char;
+        } else if ((char === '\n' || char === '\r') && !inQuotes) {
+            if (currentLine.trim().length > 0) {
+                lines.push(currentLine.trim());
+            }
+            currentLine = '';
+        } else {
+            currentLine += char;
+        }
+    }
+    if (currentLine.trim().length > 0) {
+        lines.push(currentLine.trim());
+    }
+    return lines;
+}
+
 // Simple CSV Parser with Dynamic Column Resolution
 function parseCSV(text) {
-    const lines = text.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+    const lines = splitCSVTextIntoLines(text);
     if (lines.length <= 5) return [];
 
     const headers = splitCSVLine(lines[4]).map(h => h.trim().toLowerCase());
@@ -222,28 +238,21 @@ function parseCSV(text) {
 
         const points = parseFloat(rawPoints) || 0;
 
-        // Calculate won and total predictions
-        let totalPredictions = parseInt(cols[totalBetsIdx]) || 0;
+        // Calculate won predictions by checking payout columns (even indices starting at 4 up to firstSummaryIdx - 1)
         let wonPredictions = 0;
-
-        // Calculate won predictions by checking payout columns (odd indices starting at 3 up to firstSummaryIdx - 1)
-        for (let j = 3; j < firstSummaryIdx; j += 2) {
+        for (let j = 4; j < firstSummaryIdx; j += 2) {
             if (cols[j] && cols[j].trim() !== '') {
                 const payout = parseFloat(cols[j]);
-                if (payout > 0) {
+                if (!isNaN(payout) && payout > 0) {
                     wonPredictions++;
                 }
             }
         }
 
-        // If totalPredictions is not present or 0, fallback to counting prediction columns
-        if (totalPredictions === 0) {
-            for (let j = 2; j < firstSummaryIdx; j += 2) {
-                if (cols[j] && cols[j].trim() !== '') {
-                    totalPredictions++;
-                }
-            }
-        }
+        // Total Predictions is under the Group of 32 column
+        let group32Idx = headers.findIndex(h => h.includes('group') && h.includes('32'));
+        if (group32Idx === -1) group32Idx = 176;
+        let totalPredictions = parseInt(cols[group32Idx]) || 0;
 
         if (totalPredictions > 0 || points !== 0) {
             items.push({ 
@@ -355,9 +364,9 @@ function initContactForm() {
 // --- Upcoming Matches Logic ---
 
 const MOCK_UPCOMING = [
-    { badge: "Match #20", team1: "Austria", team2: "Jordan" },
-    { badge: "Match #21", team1: "Ghana", team2: "Panama" },
-    { badge: "Match #22", team1: "England", team2: "Croatia" }
+    { badge: "Match #74", team1: "Brazil", team2: "Japan" },
+    { badge: "Match #75", team1: "Germany", team2: "Paraguay" },
+    { badge: "Match #76", team1: "Netherlands", team2: "Morocco" }
 ];
 
 const FLAG_MAP = {
@@ -379,7 +388,7 @@ function getFlag(countryName) {
 }
 
 function extractUpcomingMatches(csvText) {
-    const lines = csvText.split('\n').map(line => line.trim()).filter(line => line.length > 0);
+    const lines = splitCSVTextIntoLines(csvText);
     if (lines.length <= 5) return [];
 
     const matchesLine = lines[3]; // Row 4 (0-indexed 3)
@@ -389,39 +398,62 @@ function extractUpcomingMatches(csvText) {
     
     const matchCols = splitCSVLine(matchesLine);
     const resultCols = splitCSVLine(resultsLine);
-    
-    const headers = splitCSVLine(lines[4]).map(h => h.trim().toLowerCase());
-    let firstSummaryIdx = headers.findIndex(h => 
-        h.includes('total amout') || 
-        h.includes('total amount') || 
-        h.includes('# of bets') || 
-        h.includes('profit/loss')
-    );
-    if (firstSummaryIdx === -1) firstSummaryIdx = 98; // Fallback
 
     const upcoming = [];
-    for (let j = 2; j < firstSummaryIdx; j += 2) {
+    // FK is index 166, FU is index 176
+    const startIdx = 166;
+    const endIdx = 176;
+
+    for (let j = startIdx; j <= endIdx; j += 2) {
+        if (j >= resultCols.length || j >= matchCols.length) continue;
+        
         const resultVal = resultCols[j];
         if (!resultVal || resultVal.trim() === '') {
             const matchStr = matchCols[j];
             if (matchStr && matchStr.trim() !== '') {
-                const matchParts = matchStr.split(':');
-                const badge = matchParts[0] ? matchParts[0].trim() : 'Match';
-                const teamsStr = matchParts[1] ? matchParts[1].trim() : '';
-                const teams = teamsStr.split('/');
-                const team1 = teams[0] ? teams[0].trim() : '';
-                const team2 = teams[1] ? teams[1].trim() : '';
-                
+                let badge = 'Match';
+                let team1 = '';
+                let team2 = '';
+
+                // Try split by ':' first (e.g. #01:Mexico/South Africa)
+                if (matchStr.includes(':')) {
+                    const parts = matchStr.split(':');
+                    badge = parts[0].trim();
+                    const teamsStr = parts[1] || '';
+                    if (teamsStr.includes('/')) {
+                        const teams = teamsStr.split('/');
+                        team1 = teams[0] ? teams[0].trim() : '';
+                        team2 = teams[1] ? teams[1].trim() : '';
+                    } else {
+                        const teams = teamsStr.split(/vs\.?|vs/i);
+                        team1 = teams[0] ? teams[0].trim() : '';
+                        team2 = teams[1] ? teams[1].trim() : '';
+                    }
+                } else {
+                    // E.g. "#83 Spain vs. Austria" or "Spain vs. Austria"
+                    const badgeMatch = matchStr.match(/^#\d+/);
+                    if (badgeMatch) {
+                        badge = badgeMatch[0];
+                        const rest = matchStr.substring(badge.length).trim();
+                        const teams = rest.split(/vs\.?|vs|\//i);
+                        team1 = teams[0] ? teams[0].trim() : '';
+                        team2 = teams[1] ? teams[1].trim() : '';
+                    } else {
+                        const teams = matchStr.split(/vs\.?|vs|\//i);
+                        team1 = teams[0] ? teams[0].trim() : '';
+                        team2 = teams[1] ? teams[1].trim() : '';
+                    }
+                }
+
                 if (team1 && team2) {
                     upcoming.push({
                         badge,
-                        team1,
-                        team2
+                        team1: team1.trim(),
+                        team2: team2.trim()
                     });
                 }
             }
         }
-        if (upcoming.length >= 4) break; // Maximum 3 to 4 matches
     }
     return upcoming;
 }
