@@ -192,16 +192,19 @@ function parseCSV(text) {
     if (profitLossIdx === -1) {
         profitLossIdx = headers.findIndex(h => h.includes('profit') || h.includes('loss'));
     }
-    if (profitLossIdx === -1) profitLossIdx = 101; // Old fallback
+    if (profitLossIdx === -1) profitLossIdx = 182; // Old fallback
 
-    let totalBetsIdx = headers.indexOf('# of bets');
+    let totalBetsIdx = headers.indexOf('total bets');
     if (totalBetsIdx === -1) {
-        totalBetsIdx = headers.indexOf('total bets');
+        totalBetsIdx = headers.indexOf('# of bets');
     }
     if (totalBetsIdx === -1) {
-        totalBetsIdx = headers.findIndex(h => h.includes('bet') && h.includes('count') || h.includes('# of bets'));
+        totalBetsIdx = headers.findIndex(h => h.includes('total') && h.includes('bet'));
     }
-    if (totalBetsIdx === -1) totalBetsIdx = 99; // Old fallback
+    if (totalBetsIdx === -1) {
+        totalBetsIdx = headers.findIndex(h => h.includes('grp') || h.includes('group') || h.includes('32'));
+    }
+    if (totalBetsIdx === -1) totalBetsIdx = 179; // Old fallback
 
     // Find where the prediction/payout columns end
     // They end before the first summary column, which is usually 'total amount won' or '# of bets'
@@ -211,7 +214,7 @@ function parseCSV(text) {
         h.includes('# of bets') || 
         h.includes('profit/loss')
     );
-    if (firstSummaryIdx === -1) firstSummaryIdx = 98; // Old fallback
+    if (firstSummaryIdx === -1) firstSummaryIdx = 178; // Old fallback
 
     const items = [];
     // Data rows start from line index 5
@@ -238,9 +241,9 @@ function parseCSV(text) {
 
         const points = parseFloat(rawPoints) || 0;
 
-        // Calculate won predictions by checking payout columns (even indices starting at 4 up to firstSummaryIdx - 1)
+        // Calculate won predictions by checking payout columns (odd indices starting at 3 up to firstSummaryIdx - 1)
         let wonPredictions = 0;
-        for (let j = 4; j < firstSummaryIdx; j += 2) {
+        for (let j = 3; j < firstSummaryIdx; j += 2) {
             if (cols[j] && cols[j].trim() !== '') {
                 const payout = parseFloat(cols[j]);
                 if (!isNaN(payout) && payout > 0) {
@@ -249,10 +252,14 @@ function parseCSV(text) {
             }
         }
 
-        // Total Predictions is under the Group of 32 column
-        let group32Idx = headers.findIndex(h => h.includes('group') && h.includes('32'));
-        if (group32Idx === -1) group32Idx = 176;
-        let totalPredictions = parseInt(cols[group32Idx]) || 0;
+        // Total Predictions is under the totalBetsIdx (or fallback to GRP of 32 column)
+        let totalPredictions = parseInt(cols[totalBetsIdx]);
+        if (isNaN(totalPredictions) || totalPredictions === 0) {
+            let grpIdx = headers.findIndex(h => h.includes('grp') || h.includes('group') || h.includes('32'));
+            if (grpIdx !== -1) {
+                totalPredictions = parseInt(cols[grpIdx]) || 0;
+            }
+        }
 
         if (totalPredictions > 0 || points !== 0) {
             items.push({ 
