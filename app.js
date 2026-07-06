@@ -1,16 +1,24 @@
 // --- Configuration ---
-const GOOGLE_SHEET_ID = '1SXi44Nuf99szge4XrnTPBoxDxcZfIp6s'; 
+const GOOGLE_SHEET_ID = '1vgi0F6iFLq2ACUHknp7_bF2-NxE6gxhY'; 
 const CSV_URL = `https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}/export?format=csv`;
 const SHEET_WEB_URL = `https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}`;
 
 // --- Mock Data (Fallback if fetch fails) ---
 const MOCK_LEADERBOARD = [
-    { rank: 1, name: "Brijesh", points: 6.00, wonPredictions: 1, totalPredictions: 1 },
-    { rank: 2, name: "Joshy", points: 6.00, wonPredictions: 1, totalPredictions: 1 },
-    { rank: 3, name: "Preetish", points: 6.00, wonPredictions: 1, totalPredictions: 1 },
-    { rank: 4, name: "Vinod Padukkad", points: 6.00, wonPredictions: 1, totalPredictions: 1 },
-    { rank: 5, name: "Vinod", points: 6.00, wonPredictions: 1, totalPredictions: 1 },
-    { rank: 6, name: "Sunand", points: -30.00, wonPredictions: 0, totalPredictions: 1 }
+    { rank: 1, name: "SVP", points: 179.87, wonPredictions: 8, totalPredictions: 19 },
+    { rank: 2, name: "Satheesh", points: 80.67, wonPredictions: 6, totalPredictions: 15 },
+    { rank: 3, name: "Brijesh", points: 65.11, wonPredictions: 9, totalPredictions: 19 },
+    { rank: 4, name: "Sheeba", points: 33.68, wonPredictions: 10, totalPredictions: 19 },
+    { rank: 5, name: "Biju", points: 21.14, wonPredictions: 2, totalPredictions: 2 },
+    { rank: 6, name: "Arun", points: 18.57, wonPredictions: 7, totalPredictions: 17 },
+    { rank: 7, name: "jayasree", points: -2.75, wonPredictions: 9, totalPredictions: 19 },
+    { rank: 8, name: "Suma", points: -2.98, wonPredictions: 4, totalPredictions: 6 },
+    { rank: 9, name: "Balan", points: -15.56, wonPredictions: 4, totalPredictions: 18 },
+    { rank: 10, name: "Adarsh", points: -42.86, wonPredictions: 1, totalPredictions: 4 },
+    { rank: 11, name: "Vinayachandran", points: -60.00, wonPredictions: 1, totalPredictions: 5 },
+    { rank: 12, name: "Vinod", points: -111.32, wonPredictions: 8, totalPredictions: 19 },
+    { rank: 13, name: "Shejil", points: -128.46, wonPredictions: 7, totalPredictions: 18 },
+    { rank: 14, name: "Rejani", points: -235.13, wonPredictions: 5, totalPredictions: 18 }
 ];
 
 let leaderboardData = [];
@@ -206,6 +214,26 @@ function parseCSV(text) {
     }
     if (totalBetsIdx === -1) totalBetsIdx = 179; // Old fallback
 
+    // Find stage predictions indices (HF:HK)
+    let hfIdx = headers.indexOf('# of bets');
+    if (hfIdx === -1) hfIdx = headers.indexOf('total bets');
+    if (hfIdx === -1) hfIdx = totalBetsIdx;
+
+    let hgIdx = headers.indexOf('grp of 32');
+    if (hgIdx === -1) hgIdx = hfIdx + 1;
+
+    let hhIdx = headers.indexOf('grp of 16');
+    if (hhIdx === -1) hhIdx = hfIdx + 2;
+
+    let hiIdx = headers.indexOf('quarter');
+    if (hiIdx === -1) hiIdx = hfIdx + 3;
+
+    let hjIdx = headers.indexOf('semi');
+    if (hjIdx === -1) hjIdx = hfIdx + 4;
+
+    let hkIdx = headers.indexOf('final');
+    if (hkIdx === -1) hkIdx = hfIdx + 5;
+
     // Find where the prediction/payout columns end
     // They end before the first summary column, which is usually 'total amount won' or '# of bets'
     let firstSummaryIdx = headers.findIndex(h => 
@@ -239,27 +267,27 @@ function parseCSV(text) {
         const rawPoints = cols[profitLossIdx];
         if (rawPoints === undefined || rawPoints === null || rawPoints.trim() === '') continue;
 
-        const points = parseFloat(rawPoints) || 0;
+        const points = parseFloat(rawPoints.replace(/,/g, '')) || 0;
 
         // Calculate won predictions by checking payout columns (odd indices starting at 3 up to firstSummaryIdx - 1)
         let wonPredictions = 0;
         for (let j = 3; j < firstSummaryIdx; j += 2) {
             if (cols[j] && cols[j].trim() !== '') {
-                const payout = parseFloat(cols[j]);
+                const payout = parseFloat(cols[j].replace(/,/g, ''));
                 if (!isNaN(payout) && payout > 0) {
                     wonPredictions++;
                 }
             }
         }
 
-        // Total Predictions is under the totalBetsIdx (or fallback to GRP of 32 column)
-        let totalPredictions = parseInt(cols[totalBetsIdx]);
-        if (isNaN(totalPredictions) || totalPredictions === 0) {
-            let grpIdx = headers.findIndex(h => h.includes('grp') || h.includes('group') || h.includes('32'));
-            if (grpIdx !== -1) {
-                totalPredictions = parseInt(cols[grpIdx]) || 0;
+        // Total Predictions is the sum of HF:HK columns
+        let totalPredictions = 0;
+        [hfIdx, hgIdx, hhIdx, hiIdx, hjIdx, hkIdx].forEach(idx => {
+            if (idx >= 0 && idx < cols.length) {
+                const val = parseInt(cols[idx]) || 0;
+                totalPredictions += val;
             }
-        }
+        });
 
         if (totalPredictions > 0 || points !== 0) {
             items.push({ 
